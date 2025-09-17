@@ -9,7 +9,6 @@ const openAi = new OpenAI({
 
 export async function POST(request: NextRequest) {
     try {
-        console.log("just before 1")
         const { message } = await request.json();
 
         if (!process.env.GEMINI_API_KEY) {
