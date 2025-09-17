@@ -1,0 +1,118 @@
+"use client"
+
+import axios from "axios";
+import { useState } from "react";
+
+export default function Home() {
+  const [loading, setLoading] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [message, setMessage] = useState("");
+  const [response, setResponse] = useState("");
+  const [responseStreaming, setResponseStreaming] = useState("");
+
+  const handleChat = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    setLoading(true);
+    if (!message) {
+      alert("Please enter a message")
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const res = await axios.post("/api/chat", { message });
+      setResponse(res.data.data);
+      setMessage("")
+    } catch (error) {
+      console.log(error);
+      setResponse("Something went wrong");
+      setLoading(false);
+
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const handleStreamChat = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    setStreaming(true);
+    if (!message) {
+      alert("Please enter a message")
+      setStreaming(true);
+      return;
+    }
+
+try {
+  const res = await fetch("/api/stream", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ message }),
+  });
+
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = decoder.decode(value);
+    const lines = chunk.split("\n");
+    for (const line of lines) {
+      if (line.startsWith("data: ")) {
+        const data = JSON.parse(line.slice(6));
+        setResponseStreaming(prev => prev + data.content + "\n");
+      }
+    }
+  }
+  setMessage("");
+}catch (error) {
+      console.log(error);
+      setResponseStreaming("Something went wrong");
+      setStreaming(false);
+    } finally {
+      setStreaming(false);
+    }
+  }
+
+
+  return (
+    <div className="font-sans  items-center justify-center min-h-screen md:p-8  p-4 pb-20 gap-16 space-y-6 ">
+
+      <div className="flex flex-col gap-4 mt-12 max-w-2xl mx-auto">
+        <h1 className="md:text-3xl  font-bold  text-lg text-center mb-8">Get Started With Introduction</h1>
+        <textarea placeholder="Type your message here"
+          value={message} onChange={(e) => setMessage(e.target.value)}
+          rows={3}
+          className="border border-gray-300 p-4 rounded-lg resize-none  " />
+      </div>
+
+      <div className="flex flex-wrap gap-4 mx-auto max-w-2xl">
+        <button type="submit" onClick={handleChat} disabled={loading}
+          className="bg-gray-500 text-white px-4 py-2 rounded-lg w-20
+          hover:cursor-pointer hover:bg-gray-600
+           ">
+          {loading ? "Loading..." : "Chat"}
+        </button>
+
+        <button type="submit" onClick={handleStreamChat} disabled={loading}
+          className="bg-gray-500 text-white px-4 py-2 rounded-lg w-20
+          hover:cursor-pointer hover:bg-gray-600">
+          {streaming ? "Loading.." : "Stream"}
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-4 max-w-2xl mx-auto border border-gray-300 p-4 rounded-lg ">
+        {response ? response : "No response yet"}
+      </div>
+
+      <div className="flex flex-col gap-4 max-w-2xl mx-auto border border-gray-300 p-4 rounded-lg ">
+        {responseStreaming ? responseStreaming : "No Stream response yet"}
+      </div>
+
+
+    </div>
+    
+  );
+}
